@@ -27,3 +27,23 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t payment-gateway-api:${{ github.sha }} .
+
+  validate-k8s:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        run: |
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
+            | tar xz -C /usr/local/bin kubeconform
+          kubeconform -v
+
+      # kustomization.yaml is kustomize config, not a Kubernetes resource,
+      # so it is excluded from schema validation.
+      - name: Validate plain manifests
+        run: kubeconform -strict -summary -ignore-filename-pattern 'kustomization\.yaml' k8s/
+
+      - name: Validate kustomize build output
+        run: kubectl kustomize k8s/ | kubeconform -strict -summary -

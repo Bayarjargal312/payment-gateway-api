@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-gateway-api
+  namespace: payment-gateway
+  labels:
+    app.kubernetes.io/name: payment-gateway-api
+    app.kubernetes.io/part-of: payment-gateway
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: payment-gateway-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -108,6 +108,31 @@ docker compose up --build
 
 The API is at `http://localhost:8080`, Swagger UI at `http://localhost:8080/swagger-ui.html`. No secrets are baked in; everything is overridable via environment variables (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `WEBHOOK_MAX_ATTEMPTS`, …).
 
+## Deploy to Kubernetes
+
+The `k8s/` directory contains production-style manifests wired together with kustomize. Quickstart on a local cluster (kind or minikube):
+
+```bash
+# Create a local cluster
+kind create cluster --name payment-gateway   # or: minikube start
+
+# Build and load the image (kind cannot pull local images)
+docker build -t ghcr.io/bayarjargal312/payment-gateway-api:latest .
+kind load docker-image ghcr.io/bayarjargal312/payment-gateway-api:latest --name payment-gateway
+
+# Deploy everything (namespace, Postgres, Redis, app, HPA, ingress)
+kubectl apply -k k8s/
+
+# Wait for the app, then reach it locally
+kubectl -n payment-gateway rollout status deployment/payment-gateway-api
+kubectl -n payment-gateway port-forward svc/payment-gateway-api 8080:80
+# → http://localhost:8080/swagger-ui.html
+```
+
+**What the manifests demonstrate.** The app Deployment runs 2 replicas with readiness/liveness probes on Spring Boot's actuator health groups (`/actuator/health/readiness`, `/actuator/health/liveness`), resource requests/limits sized for the JVM's `MaxRAMPercentage`, and a hardened security context (non-root, read-only root filesystem with an `emptyDir` for `/tmp`, all capabilities dropped). A CPU-based HorizontalPodAutoscaler scales 2–5 replicas, PostgreSQL runs as a StatefulSet with a `volumeClaimTemplate` and `pg_isready` probes, and everything is composed via `kustomization.yaml`. CI validates the whole directory with kubeconform on every push.
+
+**Production notes.** The in-cluster Postgres is demo-grade — production would use a managed database (RDS/Aurora, Cloud SQL) and drop `postgres.yaml` entirely. `secret.yaml` holds placeholder values only; real deployments would source credentials via External Secrets Operator or Sealed Secrets instead of committing Secret objects. The Ingress uses a placeholder host and no TLS — production would terminate TLS via cert-manager and pin the app image by digest rather than `:latest`.
+
 ## Running the tests
 
 ```bash

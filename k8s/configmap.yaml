@@ -1,0 +1,20 @@
+# Non-secret application configuration.
+# Keys mirror the environment variables read by src/main/resources/application.yml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment-gateway-config
+  namespace: payment-gateway
+  labels:
+    app.kubernetes.io/name: payment-gateway-api
+    app.kubernetes.io/part-of: payment-gateway
+data:
+  # JDBC URL points at the headless Service of the in-cluster demo Postgres
+  # (see postgres.yaml). In production this would be a managed database endpoint.
+  DB_URL: jdbc:postgresql://postgres.payment-gateway.svc.cluster.local:5432/payments
+  REDIS_HOST: redis.payment-gateway.svc.cluster.local
+  REDIS_PORT: "6379"
+  # Webhook delivery tuning (all optional — application.yml has sane defaults).
+  WEBHOOK_MAX_ATTEMPTS: "8"
+  WEBHOOK_POLL_INTERVAL: PT5S
+  IDEMPOTENCY_TTL: PT24H
